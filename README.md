@@ -1,5 +1,21 @@
 # cgep-app-starter
 
+## My capstone
+
+I inherited the deliberately non-compliant Acme Health patient intake workload and wrapped it with the four CGE-P layers: a Terraform GRC baseline, six HIPAA Rego policies with unit tests, a GitHub Actions pipeline (plan, Conftest gate, apply, Cosign sign, vault upload), and an OSCAL component. HIPAA Security Rule is the primary framework.
+
+The first three controls I test, and the evidence each one emits, are in [GOVERNANCE.md](GOVERNANCE.md). Architecture and trade-offs are in [WRITEUP.md](WRITEUP.md). The policy map is [policies/README.md](policies/README.md), with fixtures in [policies/tests/](policies/tests/). Framework context is in [FRAMEWORKS.md](FRAMEWORKS.md).
+
+Recorded runs: [main pipeline run 27923873028](https://github.com/tiffanymwr15/cgep-app-starter/actions/runs/27923873028) completed plan, policy check, apply, Cosign sign, and vault upload. [PR #1](https://github.com/tiffanymwr15/cgep-app-starter/pull/1) passed the plan-and-policy gate. [PR #2](https://github.com/tiffanymwr15/cgep-app-starter/pull/2) failed that gate and was closed without merge; the only change set uploads SSE from `aws:kms` to `AES256`, which [`hipaa_s3_kms.rego`](policies/hipaa_s3_kms.rego) denies.
+
+A full pipeline run uses the sandbox account through the GitHub OIDC role. The Rego unit tests (`opa test ./policies -v`) and the policy gate on a saved plan (`bash scripts/policy-gate.sh <plan.json>`) run locally without AWS.
+
+The starter application is the GRC Engineering Club's. Their original instructions follow.
+
+---
+
+## Original starter instructions (GRC Engineering Club)
+
 > Patient Intake API for "Acme Health". The deliberately-flawed workload your **CGE-P capstone** wraps with GRC controls.
 
 ## What this is
@@ -65,6 +81,7 @@ Roughly $0 if destroyed within an hour. Lambda + API Gateway + DynamoDB + S3 are
 ```
 cgep-app-starter/
 ├── README.md            # this file
+├── GOVERNANCE.md        # first three controls and the evidence each emits
 ├── WRITEUP.md           # capstone narrative (architecture, pipeline, OSCAL)
 ├── WORKLOAD.md          # what the API does
 ├── GAPS.md              # the named flaws your policies must catch

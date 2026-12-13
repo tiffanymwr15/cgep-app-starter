@@ -8,7 +8,7 @@ The first three controls I test, and the evidence each one emits, are in [GOVERN
 
 Recorded runs: [main pipeline run 27923873028](https://github.com/tiffanymwr15/cgep-app-starter/actions/runs/27923873028) completed plan, policy check, apply, Cosign sign, and vault upload. [PR #1](https://github.com/tiffanymwr15/cgep-app-starter/pull/1) passed the plan-and-policy gate. [PR #2](https://github.com/tiffanymwr15/cgep-app-starter/pull/2) failed that gate and was closed without merge; the only change set uploads SSE from `aws:kms` to `AES256`, which [`hipaa_s3_kms.rego`](policies/hipaa_s3_kms.rego) denies.
 
-A full pipeline run uses the sandbox account through the GitHub OIDC role. The Rego unit tests (`opa test ./policies -v`) and the policy gate on a saved plan (`bash scripts/policy-gate.sh <plan.json>`) run locally without AWS.
+A full pipeline run uses the sandbox account through the GitHub OIDC role. The Rego unit tests (`make test-policies`) and the policy gate on a saved plan (`bash scripts/policy-gate.sh <plan.json>`) run locally without AWS.
 
 The starter application is the GRC Engineering Club's. Their original instructions follow.
 
@@ -86,7 +86,7 @@ cgep-app-starter/
 ├── WORKLOAD.md          # what the API does
 ├── GAPS.md              # the named flaws your policies must catch
 ├── FRAMEWORKS.md        # HIPAA / SOC 2 / CMMC mapping primer
-├── Makefile             # make deploy | test | test-monitoring | destroy
+├── Makefile             # make deploy | test | test-monitoring | test-policies | destroy
 ├── docs/                # MONITORING.md, setup notes
 ├── monitoring/          # Layer 1b drift detector + fixture tests
 ├── oscal/               # Layer 4 OSCAL artifacts

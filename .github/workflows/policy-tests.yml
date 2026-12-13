@@ -1,0 +1,27 @@
+name: policy-tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OPA
+        run: |
+          set -euo pipefail
+          curl -fsSL -o opa "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64"
+          echo "a5aa13e8cabb452a326dcf281158f716e3b8efcc80edd32e506d8aa119560c51  opa" | sha256sum -c -
+          sudo install -m 0755 opa /usr/local/bin/opa
+          opa version
+
+      - name: Run Rego unit tests
+        run: opa test policies/ -v

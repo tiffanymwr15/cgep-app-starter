@@ -56,7 +56,9 @@ OSCAL entries for these three controls are the `implemented-requirement` objects
 | [PR #1](https://github.com/tiffanymwr15/cgep-app-starter/pull/1), [run 27923814905](https://github.com/tiffanymwr15/cgep-app-starter/actions/runs/27923814905) | `plan-and-policy` succeeded. `plan-apply-sign-upload` was skipped. Merged. |
 | [PR #2](https://github.com/tiffanymwr15/cgep-app-starter/pull/2), [run 27924444511](https://github.com/tiffanymwr15/cgep-app-starter/actions/runs/27924444511) | `plan-and-policy` failed. Closed without merge. The only change set `sse_algorithm` on the uploads encryption resource from `aws:kms` to `AES256`. That is the deny condition in `hipaa_s3_kms.rego`. |
 
-[WRITEUP.md](WRITEUP.md) and the OSCAL evidence links record the vault key for run 27923873028 as `s3://acme-health-intake-grc-evidence-vault-f88cc5df/runs/27923873028/`. `scripts/verify-evidence.sh` checks the sha256 sidecar, the Cosign bundle, and Object Lock retention. It needs AWS access to that bucket. The sandbox account used for the capstone was torn down, so that check is not available against the original vault.
+[WRITEUP.md](WRITEUP.md) and the OSCAL evidence links record the vault key for run 27923873028 as `s3://acme-health-intake-grc-evidence-vault-f88cc5df/runs/27923873028/`. `scripts/verify-evidence.sh` checks the sha256 sidecar, the Cosign bundle, and Object Lock retention. It needs AWS access to that bucket. I have not re-run it for this file.
+
+The plan job on the pull request that added this file still reached that sandbox. These three namespaces had no Conftest failures on that plan. The job failed in `compliance.hipaa.dynamodb_kms`: it denied `aws_dynamodb_table.alert_dedup` because that table has no customer KMS key. The table is the detection dedup table in [`terraform/grc_detection.tf`](terraform/grc_detection.tf). That policy matches every `aws_dynamodb_table` in the plan.
 
 The Actions log for the PR #2 job is no longer downloadable (the API returns 410). The check conclusion, the one-line diff, the policy, [WRITEUP.md](WRITEUP.md), and the OSCAL link on the GAP-01 requirement are what still show the failure.
 

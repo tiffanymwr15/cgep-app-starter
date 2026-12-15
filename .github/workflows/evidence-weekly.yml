@@ -1,0 +1,47 @@
+name: evidence-weekly
+
+# Policy evidence on synthetic Terraform plans. No AWS credentials.
+# Does not change the live plan gate in grc-gate.yml.
+
+on:
+  schedule:
+    # Monday 06:17 UTC.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  policy-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OPA
+        run: |
+          set -euo pipefail
+          curl -fsSL -o opa "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64"
+          echo "a5aa13e8cabb452a326dcf281158f716e3b8efcc80edd32e506d8aa119560c51  opa" | sha256sum -c -
+          sudo install -m 0755 opa /usr/local/bin/opa
+          opa version
+
+      - name: Install Conftest
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/open-policy-agent/conftest/releases/download/v0.50.0/conftest_0.50.0_Linux_x86_64.tar.gz \
+            | tar -xz -C /usr/local/bin conftest
+          conftest --version
+
+      - name: Collect control-mapped policy evidence
+        run: bash scripts/collect-policy-evidence.sh
+
+      - name: Upload policy evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: policy-evidence-${{ github.run_id }}
+          path: evidence/
+          retention-days: 90

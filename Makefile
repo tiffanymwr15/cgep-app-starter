@@ -1,4 +1,4 @@
-.PHONY: deploy plan test destroy fmt creds test-monitoring test-policies
+.PHONY: deploy plan test destroy fmt creds test-monitoring test-policies evidence-local
 
 # Set AWS_PROFILE in your shell before running, or pass on the command line:
 #   make deploy AWS_PROFILE=my-sandbox
@@ -27,6 +27,9 @@ test-monitoring: ## Run HIPAA detection unit tests (fixture replay)
 
 test-policies: ## Run Rego policy unit tests
 	opa test policies/ -v
+
+evidence-local: ## Collect dated HIPAA policy evidence from synthetic plans (no AWS)
+	bash scripts/collect-policy-evidence.sh
 
 destroy: ## Tear it all down
 	@$(CREDS) && cd terraform && terraform destroy -auto-approve

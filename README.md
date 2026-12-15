@@ -10,6 +10,8 @@ Recorded runs: [main pipeline run 27923873028](https://github.com/tiffanymwr15/c
 
 A full pipeline run uses the sandbox account through the GitHub OIDC role. The Rego unit tests (`make test-policies`) and the policy gate on a saved plan (`bash scripts/policy-gate.sh <plan.json>`) run locally without AWS.
 
+`.github/workflows/evidence-weekly.yml` runs weekly, and also on pull request and manual dispatch, with no AWS credentials: it runs the Rego unit tests and Conftest against synthetic Terraform plans and uploads dated policy results mapped to the six HIPAA controls, as policy evidence on those plans, not live AWS evidence.
+
 The starter application is the GRC Engineering Club's. Their original instructions follow.
 
 ---

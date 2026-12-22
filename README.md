@@ -10,7 +10,7 @@ Recorded runs: [main pipeline run 27923873028](https://github.com/tiffanymwr15/c
 
 A full pipeline run uses the sandbox account through the GitHub OIDC role. The Rego unit tests (`make test-policies`) and the policy gate on a saved plan (`bash scripts/policy-gate.sh <plan.json>`) run locally without AWS.
 
-`.github/workflows/evidence-weekly.yml` runs weekly, and also on pull request and manual dispatch, with no AWS credentials: it runs the Rego unit tests and Conftest against synthetic Terraform plans and uploads dated policy results mapped to the six HIPAA controls, as policy evidence on those plans, not live AWS evidence.
+`.github/workflows/evidence-weekly.yml` runs weekly, and also on pull request and manual dispatch, with no AWS credentials: it runs the Rego unit tests and Conftest against synthetic Terraform plans and uploads dated policy results mapped to the six HIPAA controls, as policy evidence on those plans, not live AWS evidence. The job packs `evidence/<date>/` as `policy-evidence-<date>.tar.gz` and attests that tarball with GitHub artifact attestations. After downloading the tarball, a reviewer with the GitHub CLI and read access can run `gh attestation verify policy-evidence-<date>.tar.gz --repo tiffanymwr15/cgep-app-starter` (or `make verify-evidence BUNDLE=policy-evidence-<date>.tar.gz`). Chain of custody, the evidence cadence, and the separate live-gate S3/Cosign vault path are in [GOVERNANCE.md](GOVERNANCE.md).
 
 The starter application is the GRC Engineering Club's. Their original instructions follow.
 
@@ -88,12 +88,12 @@ cgep-app-starter/
 ├── WORKLOAD.md          # what the API does
 ├── GAPS.md              # the named flaws your policies must catch
 ├── FRAMEWORKS.md        # HIPAA / SOC 2 / CMMC mapping primer
-├── Makefile             # make deploy | test | test-monitoring | test-policies | destroy
+├── Makefile             # make deploy | test | test-monitoring | test-policies | evidence-local | verify-evidence | destroy
 ├── docs/                # MONITORING.md, setup notes
 ├── monitoring/          # Layer 1b drift detector + fixture tests
 ├── oscal/               # Layer 4 OSCAL artifacts
 ├── policies/            # Layer 2 HIPAA Rego suite
-├── scripts/             # policy-gate.sh, verify-evidence.sh
+├── scripts/             # policy-gate.sh, collect-policy-evidence.sh, verify-evidence.sh (live-gate vault)
 ├── .github/workflows/   # Layer 3 grc-gate.yml
 ├── terraform/
 │   ├── main.tf

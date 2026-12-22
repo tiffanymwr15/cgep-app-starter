@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Verify chain of custody for a pipeline evidence bundle in the vault.
+# Verify chain of custody for a live-gate evidence bundle in the S3 vault.
+# This script checks Cosign-signed bundles from grc-gate.yml on main.
+# It does not verify the weekly synthetic-plan tarball from evidence-weekly.yml.
 # Usage: verify-evidence.sh <run_id> [--vault <bucket>] [--profile <p>]
 
 set -euo pipefail
@@ -54,7 +56,7 @@ echo "  OK (${ACTUAL})"
 echo "=== 2. Authenticity + timestamp (Cosign + Sigstore Rekor) ==="
 cosign verify-blob \
   --bundle "${BUNDLE}.sig.bundle" \
-  --certificate-identity-regexp '.*' \
+  --certificate-identity-regexp '^https://github.com/tiffanymwr15/cgep-app-starter/.github/workflows/grc-gate.yml@refs/heads/main$' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
   "$BUNDLE"
 echo "  OK (Cosign verified, Rekor entry exists)"

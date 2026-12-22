@@ -15,7 +15,8 @@ terraform/detector.zip
 
 # Local
 evidence/
-.trestle/
+.trestle/*
+!.trestle/config.ini
 __pycache__/
 .pytest_cache/
 .terraform/

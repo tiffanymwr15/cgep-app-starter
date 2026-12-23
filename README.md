@@ -88,7 +88,7 @@ cgep-app-starter/
 ├── WORKLOAD.md          # what the API does
 ├── GAPS.md              # the named flaws your policies must catch
 ├── FRAMEWORKS.md        # HIPAA / SOC 2 / CMMC mapping primer
-├── Makefile             # make deploy | test | test-monitoring | test-policies | evidence-local | verify-evidence | destroy
+├── Makefile             # make deploy | test | test-monitoring | test-policies | check-oscal | validate-oscal | evidence-local | verify-evidence | destroy
 ├── docs/                # MONITORING.md, setup notes
 ├── monitoring/          # Layer 1b drift detector + fixture tests
 ├── oscal/               # Layer 4 OSCAL artifacts

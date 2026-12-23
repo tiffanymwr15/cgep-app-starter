@@ -25,3 +25,28 @@ jobs:
 
       - name: Run Rego unit tests
         run: opa test policies/ -v
+
+  oscal-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Compliance Trestle
+        run: |
+          set -euo pipefail
+          python -m pip install "compliance-trestle==5.2.2"
+          trestle version
+
+      - name: Check OSCAL copies and Rego mapping
+        run: python scripts/check-oscal.py
+
+      - name: Validate OSCAL models
+        run: |
+          set -euo pipefail
+          trestle validate -t catalog -n hipaa-security-rule
+          trestle validate -t component-definition -n acme-health-intake
+          trestle validate -t profile -n hipaa-minimum

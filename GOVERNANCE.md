@@ -9,7 +9,7 @@ First three controls I test on the inherited Acme Health patient intake workload
 | Cadence | Workflow | What it records |
 |---|---|---|
 | Every pull request to `main` | [`grc-gate.yml`](.github/workflows/grc-gate.yml) `plan-and-policy` | Terraform plan of the sandbox workload, then Conftest against the six HIPAA namespaces. Apply, Cosign, and vault upload do not run. |
-| Every pull request and push to `main` | [`policy-tests.yml`](.github/workflows/policy-tests.yml) | `opa test` of the Rego allow and deny fixtures. |
+| Every pull request and push to `main` | [`policy-tests.yml`](.github/workflows/policy-tests.yml) | `opa test` of the Rego allow and deny fixtures, plus OSCAL mirror and Trestle validation. |
 | Monday 06:17 UTC, pull request, and manual dispatch | [`evidence-weekly.yml`](.github/workflows/evidence-weekly.yml) | Dated Conftest results on synthetic Terraform plans, `manifest.json`, `SHA256SUMS`, and a GitHub-attested `policy-evidence-<date>.tar.gz`. No AWS credentials. |
 
 The weekly job is policy evidence on those synthetic plans. The live gate in `grc-gate.yml` is the path that plans the sandbox, and on `main` applies, Cosign-signs, and uploads to the S3 vault.

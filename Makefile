@@ -1,4 +1,4 @@
-.PHONY: deploy plan test destroy fmt creds test-monitoring test-policies evidence-local verify-evidence
+.PHONY: deploy plan test destroy fmt creds test-monitoring test-policies evidence-local verify-evidence check-oscal validate-oscal
 
 # Weekly synthetic-plan tarball from evidence-weekly.yml. Distinct from
 # scripts/verify-evidence.sh, which checks live-gate S3 vault bundles.
@@ -32,6 +32,14 @@ test-monitoring: ## Run HIPAA detection unit tests (fixture replay)
 
 test-policies: ## Run Rego policy unit tests
 	opa test policies/ -v
+
+check-oscal: ## Check OSCAL mirror copies and Rego-to-OSCAL mapping
+	python3 scripts/check-oscal.py
+
+validate-oscal: check-oscal ## Validate HIPAA OSCAL models with Compliance Trestle
+	trestle validate -t catalog -n hipaa-security-rule
+	trestle validate -t component-definition -n acme-health-intake
+	trestle validate -t profile -n hipaa-minimum
 
 evidence-local: ## Collect dated HIPAA policy evidence from synthetic plans (no AWS)
 	bash scripts/collect-policy-evidence.sh

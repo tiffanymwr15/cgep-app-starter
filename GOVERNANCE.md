@@ -74,7 +74,7 @@ Two evidence paths exist. Keep them separate.
 
 **Weekly synthetic-plan bundle** (`evidence-weekly.yml`, AWS-free):
 
-1. `scripts/collect-policy-evidence.sh` writes `evidence/<date>/` with one JSON result per HIPAA control, `manifest.json`, and `SHA256SUMS`. `SHA256SUMS` is the SHA-256 of every other file in that directory, including `manifest.json`.
+1. `scripts/collect-policy-evidence.sh` writes `evidence/<date>/` with one JSON result per HIPAA control, `manifest.json`, and `SHA256SUMS`. Each result records `oscal_implemented_requirement_uuid` from the matching `implemented-requirement` in [`oscal/components/acme-health-intake.json`](oscal/components/acme-health-intake.json). `SHA256SUMS` is the SHA-256 of every other file in that directory, including `manifest.json`.
 2. `manifest.json` records the producer: `github_run_id`, `github_sha`, `github_workflow`, `github_ref`, `opa_version`, and `conftest_version`. Local `make evidence-local` writes `"local"` for unset GitHub fields and uses `git rev-parse HEAD` for the SHA when GitHub did not set it.
 3. The workflow packs that directory as `policy-evidence-<date>.tar.gz` and attests the tarball with `actions/attest-build-provenance`. The attestation is keyless (GitHub OIDC). It binds the tarball digest to this repository, workflow run, and commit. It does not show that live AWS resources were checked.
 4. The job uploads the dated directory and the tarball as separate artifacts (90-day retention).

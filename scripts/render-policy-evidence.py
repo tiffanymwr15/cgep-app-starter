@@ -9,6 +9,8 @@ policies/hipaa_s3_kms.rego.
 import argparse
 import hashlib
 import json
+import os
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -114,6 +116,63 @@ def write_checksums(directory):
     (directory / "SHA256SUMS").write_text("\n".join(lines) + "\n")
 
 
+def env_or_local(name):
+    value = os.environ.get(name, "").strip()
+    return value if value else "local"
+
+
+def git_sha_or_local():
+    sha = os.environ.get("GITHUB_SHA", "").strip()
+    if sha:
+        return sha
+    try:
+        completed = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return "local"
+    value = (completed.stdout or "").strip()
+    return value if completed.returncode == 0 and value else "local"
+
+
+def command_output(argv):
+    try:
+        completed = subprocess.run(argv, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return ""
+    return ((completed.stdout or "") + "\n" + (completed.stderr or "")).strip()
+
+
+def opa_version():
+    text = command_output(["opa", "version"])
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.lower().startswith("version:"):
+            return stripped.split(":", 1)[1].strip() or "unknown"
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return first or "unknown"
+
+
+def conftest_version():
+    text = command_output(["conftest", "--version"])
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return first or "unknown"
+
+
+def producer_metadata():
+    return {
+        "github_run_id": env_or_local("GITHUB_RUN_ID"),
+        "github_sha": git_sha_or_local(),
+        "github_workflow": env_or_local("GITHUB_WORKFLOW"),
+        "github_ref": env_or_local("GITHUB_REF"),
+        "opa_version": opa_version(),
+        "conftest_version": conftest_version(),
+    }
+
+
 def main():
     args = parse_args()
     by_fixture = {
@@ -210,6 +269,7 @@ def main():
             "Conftest results for synthetic Terraform plans. "
             "Policy evidence on those plans, not live AWS evidence."
         ),
+        "producer": producer_metadata(),
         "plans": plans,
         "entries": entries,
     }

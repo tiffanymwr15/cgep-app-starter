@@ -2,7 +2,17 @@
 
 First three controls I test on the inherited Acme Health patient intake workload. HIPAA Security Rule is the primary framework. Each one is a gap from [GAPS.md](GAPS.md), closed in Terraform, denied by a Rego policy if it comes back, and recorded as an `implemented-requirement` in the OSCAL component.
 
-**Owner:** Tiffany Walker-Roper (this fork). The repo does not define a separate review cadence.
+**Owner:** Tiffany Walker-Roper (this fork).
+
+## Evidence cadence
+
+| Cadence | Workflow | What it records |
+|---|---|---|
+| Every pull request to `main` | [`grc-gate.yml`](.github/workflows/grc-gate.yml) `plan-and-policy` | Terraform plan of the sandbox workload, then Conftest against the six HIPAA namespaces. Apply, Cosign, and vault upload do not run. |
+| Every pull request and push to `main` | [`policy-tests.yml`](.github/workflows/policy-tests.yml) | `opa test` of the Rego allow and deny fixtures, plus OSCAL mirror and Trestle validation. |
+| Monday 06:17 UTC, pull request, and manual dispatch | [`evidence-weekly.yml`](.github/workflows/evidence-weekly.yml) | Dated Conftest results on synthetic Terraform plans, `manifest.json`, `SHA256SUMS`, and a GitHub-attested `policy-evidence-<date>.tar.gz`. No AWS credentials. |
+
+The weekly job is policy evidence on those synthetic plans. The live gate in `grc-gate.yml` is the path that plans the sandbox, and on `main` applies, Cosign-signs, and uploads to the S3 vault.
 
 **Verify without AWS:**
 
@@ -56,7 +66,34 @@ OSCAL entries for these three controls are the `implemented-requirement` objects
 | [PR #1](https://github.com/tiffanymwr15/cgep-app-starter/pull/1), [run 27923814905](https://github.com/tiffanymwr15/cgep-app-starter/actions/runs/27923814905) | `plan-and-policy` succeeded. `plan-apply-sign-upload` was skipped. Merged. |
 | [PR #2](https://github.com/tiffanymwr15/cgep-app-starter/pull/2), [run 27924444511](https://github.com/tiffanymwr15/cgep-app-starter/actions/runs/27924444511) | `plan-and-policy` failed. Closed without merge. The only change set `sse_algorithm` on the uploads encryption resource from `aws:kms` to `AES256`. That is the deny condition in `hipaa_s3_kms.rego`. |
 
-[WRITEUP.md](WRITEUP.md) and the OSCAL evidence links record the vault key for run 27923873028 as `s3://acme-health-intake-grc-evidence-vault-f88cc5df/runs/27923873028/`. `scripts/verify-evidence.sh` checks the sha256 sidecar, the Cosign bundle, and Object Lock retention. It needs AWS access to that bucket. I have not re-run it for this file.
+[WRITEUP.md](WRITEUP.md) and the OSCAL evidence links record the vault key for run 27923873028 as `s3://acme-health-intake-grc-evidence-vault-f88cc5df/runs/27923873028/`. [`scripts/verify-evidence.sh`](scripts/verify-evidence.sh) checks the sha256 sidecar, the Cosign bundle, and Object Lock retention for that live-gate vault path. Cosign accepts only a signature whose certificate identity is `https://github.com/tiffanymwr15/cgep-app-starter/.github/workflows/grc-gate.yml@refs/heads/main`. The script needs AWS access to that bucket. It does not verify the weekly synthetic-plan tarball. I have not re-run it for this file.
+
+## Chain of custody
+
+Two evidence paths exist. Keep them separate.
+
+**Weekly synthetic-plan bundle** (`evidence-weekly.yml`, AWS-free):
+
+1. `scripts/collect-policy-evidence.sh` writes `evidence/<date>/` with one JSON result per HIPAA control, `manifest.json`, and `SHA256SUMS`. `SHA256SUMS` is the SHA-256 of every other file in that directory, including `manifest.json`.
+2. `manifest.json` records the producer: `github_run_id`, `github_sha`, `github_workflow`, `github_ref`, `opa_version`, and `conftest_version`. Local `make evidence-local` writes `"local"` for unset GitHub fields and uses `git rev-parse HEAD` for the SHA when GitHub did not set it.
+3. The workflow packs that directory as `policy-evidence-<date>.tar.gz` and attests the tarball with `actions/attest-build-provenance`. The attestation is keyless (GitHub OIDC). It binds the tarball digest to this repository, workflow run, and commit. It does not show that live AWS resources were checked.
+4. The job uploads the dated directory and the tarball as separate artifacts (90-day retention).
+
+Reviewer check: download artifact `policy-evidence-tarball-<run id>`, unzip it to get `policy-evidence-<date>.tar.gz`, then run the command below. Needs the GitHub CLI and a login with read access to this repository:
+
+```bash
+gh attestation verify policy-evidence-<date>.tar.gz --repo tiffanymwr15/cgep-app-starter
+```
+
+Or:
+
+```bash
+make verify-evidence BUNDLE=policy-evidence-<date>.tar.gz
+```
+
+A modified copy of the tarball fails that check.
+
+**Live-gate vault bundle** (`grc-gate.yml` on `main`): Cosign signs `evidence-<run id>-<commit>.tar.gz` and the job uploads it to the S3 vault. Verify with `scripts/verify-evidence.sh <run_id> --vault <bucket>`. That script is the vault path, not the weekly tarball path.
 
 The plan job on the pull request that added this file still reached that sandbox. These three namespaces had no Conftest failures on that plan. The job failed in `compliance.hipaa.dynamodb_kms`: it denied `aws_dynamodb_table.alert_dedup` because that table has no customer KMS key. The table is the detection dedup table in [`terraform/grc_detection.tf`](terraform/grc_detection.tf). That policy matches every `aws_dynamodb_table` in the plan.
 

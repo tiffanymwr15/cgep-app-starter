@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # AWS-free HIPAA policy evidence from synthetic Terraform plans.
 # Runs opa test and scripts/policy-gate.sh, then writes evidence/<YYYY-MM-DD>/.
+# manifest.json records producer metadata from GITHUB_* when set, otherwise
+# local fallbacks (github_* = "local", github_sha from git when available).
 # Exits non-zero when unit tests fail, the compliant plan is denied,
 # or the noncompliant plan is not denied.
 set -euo pipefail

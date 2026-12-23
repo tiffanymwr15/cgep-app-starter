@@ -1,4 +1,9 @@
-.PHONY: deploy plan test destroy fmt creds test-monitoring test-policies evidence-local check-oscal validate-oscal
+.PHONY: deploy plan test destroy fmt creds test-monitoring test-policies evidence-local verify-evidence check-oscal validate-oscal
+
+# Weekly synthetic-plan tarball from evidence-weekly.yml. Distinct from
+# scripts/verify-evidence.sh, which checks live-gate S3 vault bundles.
+BUNDLE ?=
+REPO ?= tiffanymwr15/cgep-app-starter
 
 # Set AWS_PROFILE in your shell before running, or pass on the command line:
 #   make deploy AWS_PROFILE=my-sandbox
@@ -38,6 +43,10 @@ validate-oscal: check-oscal ## Validate HIPAA OSCAL models with Compliance Trest
 
 evidence-local: ## Collect dated HIPAA policy evidence from synthetic plans (no AWS)
 	bash scripts/collect-policy-evidence.sh
+
+verify-evidence: ## Verify a weekly policy-evidence tarball with gh attestation verify
+	@test -n "$(BUNDLE)" || { echo "Set BUNDLE=policy-evidence-<YYYY-MM-DD>.tar.gz" >&2; exit 2; }
+	gh attestation verify "$(BUNDLE)" --repo "$(REPO)"
 
 destroy: ## Tear it all down
 	@$(CREDS) && cd terraform && terraform destroy -auto-approve

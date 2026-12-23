@@ -2,6 +2,8 @@ name: evidence-weekly
 
 # Policy evidence on synthetic Terraform plans. No AWS credentials.
 # Does not change the live plan gate in grc-gate.yml.
+# Packages evidence/<date>/ as policy-evidence-<date>.tar.gz and attests
+# that tarball with GitHub artifact attestations (keyless, AWS-free).
 
 on:
   schedule:
@@ -17,8 +19,15 @@ permissions:
 jobs:
   policy-evidence:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set evidence date
+        run: echo "EVIDENCE_DATE=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"
 
       - name: Install OPA
         run: |
@@ -38,10 +47,31 @@ jobs:
       - name: Collect control-mapped policy evidence
         run: bash scripts/collect-policy-evidence.sh
 
+      - name: Package weekly evidence tarball
+        id: package
+        run: |
+          set -euo pipefail
+          BUNDLE="policy-evidence-${EVIDENCE_DATE}.tar.gz"
+          tar czf "${BUNDLE}" -C "evidence/${EVIDENCE_DATE}" .
+          echo "bundle=${BUNDLE}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest weekly evidence tarball
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: ${{ steps.package.outputs.bundle }}
+
       - name: Upload policy evidence artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: policy-evidence-${{ github.run_id }}
           path: evidence/
+          retention-days: 90
+
+      - name: Upload attested evidence tarball
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: policy-evidence-tarball-${{ github.run_id }}
+          path: policy-evidence-${{ env.EVIDENCE_DATE }}.tar.gz
           retention-days: 90

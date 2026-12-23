@@ -44,6 +44,11 @@ jobs:
       - name: Check OSCAL copies and Rego mapping
         run: python scripts/check-oscal.py
 
+      - name: Check weekly evidence OSCAL UUID linkage
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest tests/test_evidence_oscal_uuid.py -v
+
       - name: Validate OSCAL models
         run: |
           set -euo pipefail

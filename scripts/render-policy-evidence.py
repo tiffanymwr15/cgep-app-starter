@@ -2,8 +2,10 @@
 """Write dated, control-mapped policy evidence from Conftest JSON.
 
 Citations, gaps, namespaces, and Rego filenames are the mapping in
-policies/README.md. The noncompliant plan is expected to fail only
-policies/hipaa_s3_kms.rego.
+policies/README.md. Each result also records the matching
+implemented-requirement UUID from oscal/components/acme-health-intake.json,
+matched on the rego-policy prop. The noncompliant plan is expected to fail
+only policies/hipaa_s3_kms.rego.
 """
 
 import argparse
@@ -17,6 +19,8 @@ from pathlib import Path
 
 COMPLIANT = "tests/fixtures/plans/compliant.json"
 NONCOMPLIANT = "tests/fixtures/plans/noncompliant-aes256.json"
+ROOT = Path(__file__).resolve().parent.parent
+OSCAL_COMPONENT = ROOT / "oscal/components/acme-health-intake.json"
 
 # One file per policy. Filenames follow 164.312-a-2-iv_s3-kms_policy-result.json.
 CONTROLS = [
@@ -173,6 +177,85 @@ def producer_metadata():
     }
 
 
+def prop_values(requirement, name):
+    values = []
+    for prop in requirement.get("props") or []:
+        if prop.get("name") == name and "value" in prop:
+            values.append(str(prop["value"]))
+    return values
+
+
+def implemented_requirements(component_def):
+    requirements = []
+    for component in component_def.get("components") or []:
+        for implementation in component.get("control-implementations") or []:
+            requirements.extend(implementation.get("implemented-requirements") or [])
+    return requirements
+
+
+def load_requirement_uuids(component_path=OSCAL_COMPONENT):
+    """Map each rego-policy path to its implemented-requirement UUID.
+
+    Reads the OSCAL component directly so the weekly JSON cannot drift from
+    oscal/components/acme-health-intake.json.
+    """
+    try:
+        payload = json.loads(Path(component_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"cannot read {component_path}: {exc}") from exc
+
+    component_def = payload.get("component-definition")
+    if not isinstance(component_def, dict):
+        raise SystemExit(f"{component_path}: missing component-definition")
+
+    by_policy = {}
+    for requirement in implemented_requirements(component_def):
+        policies = prop_values(requirement, "rego-policy")
+        if not policies:
+            continue
+        uuid = str(requirement.get("uuid") or "").strip()
+        if not uuid:
+            raise SystemExit(
+                f"{component_path}: implemented-requirement for {policies[0]} "
+                "is missing uuid"
+            )
+        gaps = prop_values(requirement, "gap-id")
+        citations = prop_values(requirement, "hipaa-control")
+        for policy in policies:
+            if policy in by_policy:
+                raise SystemExit(
+                    f"{component_path}: duplicate implemented-requirement "
+                    f"for {policy}"
+                )
+            by_policy[policy] = {
+                "uuid": uuid,
+                "gap": gaps[0] if gaps else "",
+                "citation": citations[0] if citations else "",
+            }
+    return by_policy
+
+
+def requirement_uuid_for(control, by_policy, errors):
+    mapped = by_policy.get(control["policy"])
+    if mapped is None:
+        errors.append(
+            f"{control['policy']}: no implemented-requirement with matching "
+            f"rego-policy in {OSCAL_COMPONENT.as_posix()}"
+        )
+        return ""
+    if mapped["gap"] and mapped["gap"] != control["gap"]:
+        errors.append(
+            f"{control['policy']}: OSCAL gap-id {mapped['gap']} does not match "
+            f"{control['gap']}"
+        )
+    if mapped["citation"] and mapped["citation"] != control["citation"]:
+        errors.append(
+            f"{control['policy']}: OSCAL hipaa-control {mapped['citation']} "
+            f"does not match {control['citation']}"
+        )
+    return mapped["uuid"]
+
+
 def main():
     args = parse_args()
     by_fixture = {
@@ -182,8 +265,10 @@ def main():
     errors = []
     entries = []
     per_policy = {}
+    by_policy = load_requirement_uuids()
 
     for control in CONTROLS:
+        requirement_uuid = requirement_uuid_for(control, by_policy, errors)
         results = []
         for fixture, parsed in by_fixture.items():
             raw = parsed.get(control["namespace"])
@@ -217,6 +302,7 @@ def main():
                 {
                     "file": control["filename"],
                     "hipaa_citation": control["citation"],
+                    "oscal_implemented_requirement_uuid": requirement_uuid,
                     "rego_policy": control["policy"],
                     "fixture": fixture,
                     "expected": expected,
@@ -225,6 +311,7 @@ def main():
             )
         per_policy[control["filename"]] = {
             "hipaa_citation": control["citation"],
+            "oscal_implemented_requirement_uuid": requirement_uuid,
             "rego_policy": control["policy"],
             "namespace": control["namespace"],
             "gap": control["gap"],

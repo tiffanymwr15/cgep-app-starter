@@ -28,20 +28,22 @@ bash scripts/verify-evidence.sh 27923873028 \
 
 ## Validate
 
-Validate with trestle from the repo root (requires `.trestle/config.ini` and mirrored paths under `component-definitions/` and `profiles/`):
+Compliance Trestle checks that the catalog, profile, and component definition match the OSCAL schema. That check covers document structure. Control effectiveness and live AWS state are evaluated by the Rego policies and the evidence pipeline.
+
+The repository includes `.trestle/config.ini`, so a fresh clone is already a Trestle workspace. The same catalog, profile, and component definition are stored under `oscal/` and under the Trestle directories `catalogs/`, `profiles/`, and `component-definitions/`. `scripts/check-oscal.py` fails if those copies differ, and it fails if a Rego policy's HIPAA control ID is missing from an implemented requirement in the component definition.
+
+Install Compliance Trestle 5.2.2, then run the checks from the repository root:
 
 ```bash
+python3 -m pip install "compliance-trestle==5.2.2"
 trestle validate -t catalog -n hipaa-security-rule
 trestle validate -t component-definition -n acme-health-intake
 trestle validate -t profile -n hipaa-minimum
+python3 scripts/check-oscal.py
 ```
 
-Capture output for submission (sanitized paths, safe to commit):
+`make validate-oscal` runs the mapping check and the three `trestle validate` commands.
 
-```bash
-trestle validate -t catalog -n hipaa-security-rule 2>&1 | sed 's|.*cgep-app-starter/||' | tee docs/trestle-validate.txt
-trestle validate -t component-definition -n acme-health-intake 2>&1 | sed 's|.*cgep-app-starter/||' | tee -a docs/trestle-validate.txt
-trestle validate -t profile -n hipaa-minimum 2>&1 | sed 's|.*cgep-app-starter/||' | tee -a docs/trestle-validate.txt
-```
+`.github/workflows/policy-tests.yml` repeats these checks on every pull request and push to `main`. [`docs/trestle-validate.txt`](../docs/trestle-validate.txt) is a saved validation result from an earlier run.
 
-The `evidence/` directory is gitignored (may contain local `plan.json` with resource ARNs). Use `docs/trestle-validate.txt` for the grader.
+The `evidence/` directory is gitignored because a local `plan.json` can contain resource ARNs.
